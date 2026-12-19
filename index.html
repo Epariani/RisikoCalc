@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Risiko: voglio davvero combattere?</title>
+<meta name="claude:search" content="Un calcolatore per gli attacchi a Risiko con le regole italiane (tre dadi anche in difesa, pareggi alla difesa): probabilità esatta di conquistare un territorio, distribuzione dei carri superstiti e dei difensori rimasti, conquista di una fila di territori, attacco con ritirata, mappa delle probabilità e un tavolo per tirare i dadi un lancio alla volta. Si possono provare dadi con un numero qualunque di facce.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alegreya:ital,wght@0,500;0,700;1,500&family=Alegreya+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f7f5ee,#0e1726);--carta:light-dark(#fffdf7,#131f33);--ink:light-dark(#10243f,#e6ecf5);--ink2:light-dark(#4a5568,#a9b6c8);--riga:light-dark(#dfe6ee,#24334b);--blu:light-dark(#1c5cab,#6fa8ef);--blu2:light-dark(#2a78d6,#4f93e6);--aran:#eb6834;--verde:light-dark(#178f65,#3fd09a);--viola:light-dark(#6250d6,#9d8ff5);--vuoto:light-dark(#f1efe8,#1a2840)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Alegreya Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Alegreya,Georgia,serif;font-weight:700;line-height:1.08;margin:0}
+.pagina{max-width:1240px;margin:0 auto;padding:20px 18px 40px}
+button,select,input{font:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+:focus-visible{outline:2px solid var(--aran);outline-offset:2px}
+
+header{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 18px;margin-bottom:16px}
+header h1{font-size:clamp(30px,4.4vw,46px)}
+header p{margin:0;color:var(--ink2);max-width:66ch}
+.casella{color:var(--aran);font-weight:700}
+
+.lab{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:22px;align-items:start}
+@media(max-width:900px){.lab{grid-template-columns:minmax(0,1fr)}}
+.quadro{background:var(--carta);border:1px solid var(--riga);border-radius:10px;padding:14px}
+.comandi{display:grid;gap:14px}
+.c label,.c .tit{display:flex;justify-content:space-between;gap:10px;font-weight:500}
+.c output{font-variant-numeric:tabular-nums;color:var(--blu);font-weight:700}
+.c .nota{font-size:14px;color:var(--ink2);margin:2px 0 0}
+input[type=range]{width:100%;accent-color:var(--blu);min-height:30px}
+input[type=text],input[type=number]{width:100%;min-height:42px;padding:7px 10px;border:1px solid var(--riga);border-radius:8px;background:var(--bg);color:var(--ink);font-size:16px}
+.passi{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:6px;align-items:center}
+.passi button{min-height:42px;border:1px solid var(--riga);border-radius:8px;background:var(--bg);color:var(--ink);font-size:20px;cursor:pointer}
+.passi input{text-align:center;font-family:Alegreya,serif;font-size:22px;font-weight:700}
+.scelta{display:grid;grid-template-columns:1fr 1fr;gap:0;border:1px solid var(--riga);border-radius:8px;overflow:hidden}
+.scelta button{min-height:42px;border:0;background:var(--bg);color:var(--ink2);cursor:pointer;font-weight:500}
+.scelta button[aria-pressed=true]{background:var(--blu);color:#fff}
+.nascosto{display:none!important}
+
+.esito{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:14px}
+@media(max-width:700px){.esito{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.esito div{background:var(--carta);border:1px solid var(--riga);border-radius:8px;padding:8px 12px}
+.esito small{display:block;color:var(--ink2);font-size:13px;line-height:1.3}
+.esito b{font-family:Alegreya,serif;font-size:26px;font-variant-numeric:tabular-nums}
+.esito .grande b{font-size:34px;color:var(--blu)}
+.frase{margin:0 0 12px;color:var(--ink2);max-width:80ch}
+.frase b{color:var(--ink)}
+.grafici{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:14px}
+@media(max-width:700px){.grafici{grid-template-columns:minmax(0,1fr)}}
+.grafici canvas{width:100%;height:250px;display:block}
+.grafici h3{font-size:18px;margin-bottom:4px}
+.grafici .nota{font-size:13px;color:var(--ink2);margin:4px 0 0}
+.m-riga{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--ink2);margin-top:4px}
+.m-riga input{flex:1}
+
+.banda{margin-top:30px}
+.banda h2{font-size:clamp(24px,3vw,32px);margin-bottom:6px}
+.banda>p{color:var(--ink2);margin:0 0 12px;max-width:80ch}
+.due{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:18px;align-items:start}
+@media(max-width:900px){.due{grid-template-columns:minmax(0,1fr)}}
+#mappa{width:100%;aspect-ratio:1.45;display:block;cursor:crosshair}
+.leggenda{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ink2);margin-top:6px}
+.leggenda span.barra{flex:1;height:10px;border-radius:3px}
+#info-mappa{font-size:14px;color:var(--ink2);min-height:1.5em;margin:6px 0 0}
+
+table.lanci{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:15px}
+table.lanci th,table.lanci td{padding:5px 6px;text-align:right;border-bottom:1px solid var(--riga)}
+table.lanci th:first-child,table.lanci td:first-child{text-align:left}
+table.lanci thead th{color:var(--ink2);font-weight:500;font-size:13px}
+table.lanci td.pos{color:var(--verde);font-weight:700}
+table.lanci td.neg{color:var(--aran);font-weight:700}
+table.lanci tr.attuale td{background:light-dark(#eaf2fc,#1b2c47)}
+
+.tavolo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}
+@media(max-width:800px){.tavolo{grid-template-columns:minmax(0,1fr)}}
+.schieramento{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px}
+.schieramento .eser{font-family:Alegreya,serif;font-size:28px;font-weight:700}
+.schieramento .eser.att{color:var(--blu)}
+.schieramento .eser.dif{color:var(--aran)}
+.dadi{display:flex;flex-direction:column;gap:8px}
+.fila-dadi{display:flex;gap:8px;align-items:center;min-height:52px}
+.fila-dadi .chi{width:72px;font-size:14px;color:var(--ink2)}
+.dado{width:48px;height:48px;border-radius:9px;display:grid;place-items:center;font-family:Alegreya,serif;font-weight:700;font-size:22px;position:relative}
+.dado.att{background:var(--blu);color:#fff}
+.dado.dif{background:var(--aran);color:#fff}
+.dado.perde{opacity:.35}
+.dado.fuori{opacity:.18}
+.dado svg{width:100%;height:100%}
+.dado.lancia{animation:scuoti .35s ease-out}
+@keyframes scuoti{0%{transform:rotate(-14deg) scale(.85)}60%{transform:rotate(8deg) scale(1.06)}100%{transform:none}}
+.bottoni{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.bottoni button{min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--riga);background:var(--carta);color:var(--ink);cursor:pointer;font-weight:500}
+.bottoni button.primo{background:var(--blu);border-color:var(--blu);color:#fff}
+.bottoni button:disabled{opacity:.45;cursor:default}
+#registro{font-size:14px;color:var(--ink2);max-height:250px;overflow:auto;margin:0;padding-left:20px}
+#registro li{margin-bottom:2px}
+#registro b{color:var(--ink)}
+#stato-tavolo{font-weight:500;margin:0 0 6px}
+#prob-viva{font-size:14px;color:var(--ink2);margin:0}
+
+.idee{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+@media(max-width:860px){.idee{grid-template-columns:minmax(0,1fr)}}
+.idee article{background:var(--carta);border:1px solid var(--riga);border-radius:10px;padding:14px 16px}
+.idee h3{font-size:21px;margin:0 0 6px}
+.idee p{margin:0 0 8px}
+footer{margin-top:28px;color:var(--ink2);font-size:14px}
+</style>
+</head>
+<body>
+<div class="pagina">
+
+<header>
+  <h1>Risiko: voglio davvero combattere?</h1>
+  <p><span class="casella">Avvento 2026 · casella 19.</span> Regole italiane: l'attacco tira fino a tre dadi
+  lasciando un carro a casa, la difesa fino a tre, il pareggio va alla difesa. Tutte le probabilità sono
+  esatte, calcolate qui nel browser con una catena di Markov.</p>
+</header>
+
+<section class="lab">
+  <div class="quadro comandi">
+    <div class="scelta" role="group" aria-label="Che cosa calcolare">
+      <button id="m-una" aria-pressed="true">Una battaglia</button>
+      <button id="m-fila" aria-pressed="false">Una fila di territori</button>
+    </div>
+    <div class="c">
+      <label for="c-a">Carri sul territorio d'attacco A</label>
+      <div class="passi"><button data-passo="c-a,-1" aria-label="meno">−</button><input id="c-a" type="number" min="2" max="150" value="16"><button data-passo="c-a,1" aria-label="più">+</button></div>
+      <p class="nota">Ne combattono A − 1: uno resta sempre a casa.</p>
+    </div>
+    <div class="c" id="blocco-d">
+      <label for="c-d">Carri in difesa d</label>
+      <div class="passi"><button data-passo="c-d,-1" aria-label="meno">−</button><input id="c-d" type="number" min="1" max="120" value="8"><button data-passo="c-d,1" aria-label="più">+</button></div>
+    </div>
+    <div class="c nascosto" id="blocco-fila">
+      <label for="c-fila">Difese dei territori, in ordine</label>
+      <input id="c-fila" type="text" value="2, 1, 3, 2" inputmode="numeric" autocomplete="off">
+      <p class="nota">Dopo ogni conquista i superstiti avanzano e uno resta a presidiare il territorio preso.</p>
+    </div>
+    <div class="c" id="blocco-r">
+      <label for="c-r">Mi fermo quando combattono ancora<output id="o-r"></output></label>
+      <input id="c-r" type="range" min="0" max="20" step="1" value="0">
+      <p class="nota">0 = fino all'ultimo carro. Con 2 si tirano sempre tre dadi e restano 3 carri a casa.</p>
+    </div>
+    <div class="c">
+      <label for="c-n">Facce del dado<output id="o-n"></output></label>
+      <input id="c-n" type="range" min="2" max="30" step="1" value="6">
+      <p class="nota">Il gioco vero usa il dado a 6 facce. Le altre sono per la casella 21.</p>
+    </div>
+  </div>
+
+  <div>
+    <div class="esito" aria-live="polite">
+      <div class="grande"><small id="l-pwin">probabilità di conquista</small><b id="r-pwin"></b></div>
+      <div><small>superstiti in media, se conquisto</small><b id="r-sup"></b></div>
+      <div><small>carri persi in media</small><b id="r-persi"></b></div>
+      <div><small id="l-rim">difensori rimasti in media, se non conquisto</small><b id="r-rim"></b></div>
+    </div>
+    <p class="frase" id="frase"></p>
+    <div class="grafici">
+      <div class="quadro">
+        <h3 id="t-esito">Come finisce</h3>
+        <canvas id="g-esito" aria-label="Distribuzione dei superstiti e dei difensori rimasti"></canvas>
+        <p class="nota" id="n-esito">A sinistra, in arancio, i difensori rimasti quando l'attacco si ferma; a destra, in blu, i carri superstiti che entrano nel territorio conquistato.</p>
+      </div>
+      <div class="quadro">
+        <h3>Con almeno m carri</h3>
+        <canvas id="g-almeno" aria-label="Probabilità di conquistare con almeno m superstiti"></canvas>
+        <div class="m-riga"><label for="c-m">m</label><input id="c-m" type="range" min="1" max="30" value="5"><output id="o-m"></output></div>
+        <p class="nota" id="n-almeno"></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="banda">
+  <h2>La mappa delle battaglie</h2>
+  <p>Probabilità di conquistare per ogni coppia di eserciti, combattendo fino in fondo (o fino alla soglia
+  scelta). Le linee bianche sono il 50, l'80 e il 95%; il punto è la battaglia scelta sopra.
+  Tocca la mappa per scegliere una battaglia.</p>
+  <div class="due">
+    <div class="quadro">
+      <canvas id="mappa" aria-label="Mappa della probabilità di conquista in funzione dei carri in attacco e in difesa"></canvas>
+      <div class="leggenda"><span>0%</span><span class="barra" id="barra"></span><span>100%</span></div>
+      <p id="info-mappa"></p>
+    </div>
+    <div class="quadro">
+      <h3 style="font-size:20px;margin-bottom:6px">Un lancio solo</h3>
+      <p class="nota" style="margin:0 0 8px;color:var(--ink2);font-size:14px">Δ = carri persi dalla difesa − carri persi dall'attacco. In evidenza la combinazione del primo lancio della battaglia scelta.</p>
+      <table class="lanci" id="t-lanci"></table>
+      <p class="nota" id="n-cambio" style="font-size:14px;color:var(--ink2);margin:8px 0 0"></p>
+    </div>
+  </div>
+</section>
+
+<section class="banda">
+  <h2>Al tavolo</h2>
+  <p>La stessa battaglia, con i dadi veri. Dopo ogni lancio la probabilità di conquista viene ricalcolata
+  dalla posizione in cui ci si trova: è il momento di chiedersi se continuare.</p>
+  <div class="tavolo">
+    <div class="quadro">
+      <div class="schieramento"><span class="eser att" id="s-att"></span><span>contro</span><span class="eser dif" id="s-dif"></span></div>
+      <div class="dadi">
+        <div class="fila-dadi" id="d-att"><span class="chi">attacco</span></div>
+        <div class="fila-dadi" id="d-dif"><span class="chi">difesa</span></div>
+      </div>
+      <div class="bottoni">
+        <button class="primo" id="b-lancia">Tira</button>
+        <button id="b-fine">Fino alla fine</button>
+        <button id="b-nuova">Ricomincia</button>
+      </div>
+      <p id="stato-tavolo"></p>
+      <p id="prob-viva"></p>
+    </div>
+    <div class="quadro">
+      <h3 style="font-size:20px;margin-bottom:6px">Registro</h3>
+      <ol id="registro"></ol>
+    </div>
+  </div>
+</section>
+
+<section class="banda">
+  <h2>Tre regole da ricordare</h2>
+  <div class="idee">
+    <article>
+      <h3>Ogni difensore costa 1,71 carri</h3>
+      <p>Nel tre contro tre l'attacco perde in media 1,893 carri e la difesa 1,107. Per conquistare
+      con il 50% servono circa 1,7·d carri che combattono, per l'80% circa 1,7·d + 2,3·√d.</p>
+    </article>
+    <article>
+      <h3>Arrivare forti costa di più</h3>
+      <p>Per conquistare con l'80% ritrovandosi almeno m carri nel territorio nuovo servono circa
+      m − 2 carri in più che per la sola conquista. Una fila di territori da tre costa cinque carri a territorio.</p>
+    </article>
+    <article>
+      <h3>I pareggi sono della difesa</h3>
+      <p>Con dadi a più facce i pareggi diventano rari e il vantaggio della difesa si scioglie: prova
+      a spostare le facce del dado e guarda il tasso di cambio. Il resto è nella casella 21.</p>
+    </article>
+  </div>
+</section>
+
+<footer>Avvento 2026 · casella 19 · Edoardo. Le probabilità sono calcolate in modo esatto (programmazione dinamica
+sulle facce per il singolo lancio, catena di Markov per la battaglia); il tavolo usa <code>crypto.getRandomValues</code>.</footer>
+</div>
+
+<script>
+"use strict";
+// ------------------------------------------------------------------ calcolo
+const cacheLancio = new Map();
+function binom(n, k){ let r = 1; for(let i=1;i<=k;i++) r = r*(n-k+i)/i; return r; }
+// p[k] = P(l'attacco perde k carri) con i dadi contro j, dadi a n facce, pareggio alla difesa
+function lancio(i, j, n){
+  const key = i+","+j+","+n;
+  if(cacheLancio.has(key)) return cacheLancio.get(key);
+  const c = Math.min(i, j);
+  let stato = new Map([["0,0,0", 1]]);
+  for(let r=n; r>=1; r--){
+    const pf = 1/r, nuovo = new Map();
+    for(const [k, p] of stato){
+      const [ia, jd, w] = k.split(",").map(Number);
+      const ra = i-ia, rd = j-jd;
+      for(let x=0; x<=ra; x++){
+        const px = binom(ra,x)*Math.pow(pf,x)*Math.pow(1-pf,ra-x);
+        if(px===0) continue;
+        for(let y=0; y<=rd; y++){
+          const py = binom(rd,y)*Math.pow(pf,y)*Math.pow(1-pf,rd-y);
+          if(py===0) continue;
+          const dw = Math.max(0, Math.min(ia+x, c) - Math.max(ia, jd+y));
+          const kk = (ia+x)+","+(jd+y)+","+(w+dw);
+          nuovo.set(kk, (nuovo.get(kk)||0) + p*px*py);
+        }
+      }
+    }
+    stato = nuovo;
+  }
+  const out = new Array(c+1).fill(0);
+  for(const [k, p] of stato){ const w = +k.split(",")[2]; out[c-w] += p; }
+  cacheLancio.set(key, out);
+  return out;
+}
+const dadi = (f, d) => [Math.min(3, f), Math.min(3, d)];
+
+// esito completo da (f, d): vinci[s], s = 1..f; perdi[e], e = 1..d (con ritirata r)
+function esito(f, d, n, r){
+  const P = Array.from({length: f+1}, () => new Float64Array(d+1));
+  P[f][d] = 1;
+  const vinci = new Float64Array(f+1), perdi = new Float64Array(d+1);
+  for(let tot=f+d; tot>=1; tot--){
+    for(let x=Math.min(f, tot); x>=0; x--){
+      const y = tot-x;
+      if(y<0 || y>d) continue;
+      const q = P[x][y];
+      if(q===0) continue;
+      if(y===0){ vinci[x] += q; continue; }
+      if(x<=r){ perdi[y] += q; continue; }
+      const [i, j] = dadi(x, y), p = lancio(i, j, n), c = p.length-1;
+      for(let k=0;k<=c;k++) P[x-k][y-c+k] += q*p[k];
+    }
+  }
+  return {vinci, perdi};
+}
+// W[f][d] = P(conquista) per tutte le coppie, all'indietro
+function tavola(F, D, n, r){
+  const W = Array.from({length: F+1}, () => new Float64Array(D+1));
+  for(let f=1; f<=F; f++) W[f][0] = 1;
+  for(let f=1; f<=F; f++) for(let d=1; d<=D; d++){
+    if(f<=r) continue;
+    const [i, j] = dadi(f, d), p = lancio(i, j, n), c = p.length-1;
+    let s = 0;
+    for(let k=0;k<=c;k++) s += p[k]*W[f-k][d-c+k];
+    W[f][d] = s;
+  }
+  return W;
+}
+// fila di territori: ritorna per ogni tappa la distribuzione dei superstiti s (entrano nel territorio)
+function fila(f, difese, n, r){
+  let dist = new Float64Array(f+1); dist[f] = 1;
+  const tappe = [];
+  let persiAttesi = 0;
+  for(const d of difese){
+    const nuova = new Float64Array(f+1);
+    let rim = new Float64Array(d+1);
+    for(let x=1; x<=f; x++){
+      if(dist[x]===0) continue;
+      const e = esito(x, d, n, r);
+      for(let s=1; s<=x; s++) nuova[s] += dist[x]*e.vinci[s];
+      for(let k=1; k<=d; k++) rim[k] += dist[x]*e.perdi[k];
+    }
+    tappe.push({sup: nuova, rim});
+    dist = new Float64Array(f+1);
+    for(let s=2; s<=f; s++) dist[s-1] = nuova[s];
+  }
+  return tappe;
+}
+
+// ------------------------------------------------------------------ utilità
+const $ = id => document.getElementById(id);
+const pct = (x, cifre=1) => (100*x).toLocaleString("it-IT", {minimumFractionDigits: cifre, maximumFractionDigits: cifre}) + "%";
+const fmt = (x, cifre=1) => x.toLocaleString("it-IT", {minimumFractionDigits: cifre, maximumFractionDigits: cifre});
+const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+function colore(v){   // risolve light-dark() leggendo il colore calcolato
+  const el = document.createElement("span"); el.style.color = `var(${v})`; document.body.appendChild(el);
+  const c = getComputedStyle(el).color; el.remove(); return c;
+}
+function preparaCanvas(cv){
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  cv.width = Math.round(r.width*dpr); cv.height = Math.round(r.height*dpr);
+  const g = cv.getContext("2d"); g.setTransform(dpr,0,0,dpr,0,0);
+  return [g, r.width, r.height];
+}
+function leggiFila(){
+  const v = $("c-fila").value.split(/[^0-9]+/).map(Number).filter(x => x>=1 && x<=60);
+  return v.length ? v.slice(0, 8) : [1];
+}
+
+const S = {modo: "una"};
+function parametri(){
+  const A = Math.max(2, Math.min(150, Math.round(+$("c-a").value || 2)));
+  const d = Math.max(1, Math.min(120, Math.round(+$("c-d").value || 1)));
+  const n = +$("c-n").value;
+  const r = Math.min(+$("c-r").value, A-2);
+  return {A, f: A-1, d, n, r};
+}
+
+// ------------------------------------------------------------------ grafici
+function asse(g, x0, y0, w, h, ymax, etiY){
+  g.strokeStyle = colore("--riga"); g.fillStyle = colore("--ink2"); g.lineWidth = 1;
+  g.font = "12px 'Alegreya Sans', sans-serif"; g.textAlign = "right"; g.textBaseline = "middle";
+  for(let k=0;k<=4;k++){
+    const v = ymax*k/4, y = y0 + h - h*k/4;
+    g.beginPath(); g.moveTo(x0, y); g.lineTo(x0+w, y); g.stroke();
+    g.fillText(etiY(v), x0-5, y);
+  }
+}
+function disegnaEsito(vinci, perdi, titolo){
+  const [g, W, H] = preparaCanvas($("g-esito"));
+  g.clearRect(0,0,W,H);
+  const f = vinci.length-1, d = perdi.length-1;
+  const n = f + d + 1;
+  const x0 = 40, y0 = 8, w = W-x0-6, h = H-y0-34;
+  let ymax = 0;
+  for(let s=1;s<=f;s++) ymax = Math.max(ymax, vinci[s]);
+  for(let e=1;e<=d;e++) ymax = Math.max(ymax, perdi[e]);
+  ymax = Math.max(0.04, Math.ceil(ymax*100/4)*4/100);
+  asse(g, x0, y0, w, h, ymax, v => fmt(100*v, 0)+"%");
+  const bw = w/n, blu = colore("--blu2"), aran = colore("--aran");
+  const passo = Math.max(1, Math.ceil(n/16));
+  g.textAlign = "center"; g.textBaseline = "top"; g.fillStyle = colore("--ink2");
+  for(let e=d; e>=1; e--){
+    const i = d-e, x = x0 + i*bw;
+    g.fillStyle = aran; const hh = h*perdi[e]/ymax;
+    g.fillRect(x+bw*0.12, y0+h-hh, bw*0.76, hh);
+    if(e % passo === 0 || e===1){ g.fillStyle = colore("--ink2"); g.fillText(e, x+bw/2, y0+h+4); }
+  }
+  const xs = x0 + d*bw;
+  g.strokeStyle = colore("--ink2"); g.beginPath(); g.moveTo(xs+bw/2, y0); g.lineTo(xs+bw/2, y0+h); g.stroke();
+  for(let s=1; s<=f; s++){
+    const x = x0 + (d+s)*bw;
+    g.fillStyle = blu; const hh = h*vinci[s]/ymax;
+    g.fillRect(x+bw*0.12, y0+h-hh, bw*0.76, hh);
+    if(s % passo === 0 || s===1){ g.fillStyle = colore("--ink2"); g.fillText(s, x+bw/2, y0+h+4); }
+  }
+  g.fillStyle = colore("--ink2"); g.font = "13px 'Alegreya Sans', sans-serif";
+  g.textAlign = "left"; if(d>0) g.fillText("← difensori rimasti", x0, y0+h+19);
+  g.textAlign = "right"; g.fillText("superstiti →", x0+w, y0+h+19);
+  $("t-esito").textContent = titolo;
+  $("n-esito").textContent = d>0 ? "A sinistra, in arancio, i difensori rimasti quando l'attacco si ferma; a destra, in blu, i carri superstiti che entrano nel territorio conquistato."
+    : "Carri che entrano nell'ultimo territorio della fila, se si arriva in fondo (le barre sommano alla probabilità di prenderli tutti).";
+}
+function disegnaAlmeno(vinci, m){
+  const [g, W, H] = preparaCanvas($("g-almeno"));
+  g.clearRect(0,0,W,H);
+  const f = vinci.length-1;
+  const x0 = 40, y0 = 8, w = W-x0-8, h = H-y0-30;
+  asse(g, x0, y0, w, h, 1, v => Math.round(100*v)+"%");
+  const cum = new Float64Array(f+2);
+  for(let s=f; s>=1; s--) cum[s] = cum[s+1] + vinci[s];
+  const M = Math.max(5, f);
+  const X = s => x0 + w*(s-1)/(M-1 || 1), Y = p => y0 + h - h*p;
+  g.fillStyle = colore("--ink2"); g.textAlign = "center"; g.textBaseline = "top"; g.font = "12px 'Alegreya Sans', sans-serif";
+  const passo = Math.max(1, Math.ceil(M/10));
+  for(let s=1; s<=M; s+=passo) g.fillText(s, X(s), y0+h+4);
+  g.fillText("superstiti almeno m", x0+w/2, y0+h+17);
+  g.strokeStyle = colore("--blu2"); g.lineWidth = 2; g.beginPath();
+  for(let s=1; s<=f; s++){ s===1 ? g.moveTo(X(s), Y(cum[s])) : g.lineTo(X(s), Y(cum[s])); }
+  g.stroke();
+  if(m<=f){
+    g.fillStyle = colore("--aran"); g.beginPath(); g.arc(X(m), Y(cum[m]), 5, 0, 2*Math.PI); g.fill();
+  }
+  return m<=f ? cum[m] : 0;
+}
+
+// ------------------------------------------------------------------ mappa
+const FMAP = 60, DMAP = 40;
+let mappaCache = null;
+function rampa(t){
+  const stops = [[244,247,252],[134,182,239],[85,152,231],[42,120,214],[28,92,171],[16,66,129],[13,54,107]];
+  const x = Math.max(0, Math.min(1, t))*(stops.length-1), i = Math.min(stops.length-2, Math.floor(x)), u = x-i;
+  const a = stops[i], b = stops[i+1];
+  return `rgb(${a.map((v,k)=>Math.round(v+(b[k]-v)*u)).join(",")})`;
+}
+function disegnaMappa(){
+  const {A, d, n, r} = parametri();
+  const key = n+","+r;
+  if(!mappaCache || mappaCache.key !== key) mappaCache = {key, W: tavola(FMAP, DMAP, n, r)};
+  const Wt = mappaCache.W;
+  const [g, Wc, Hc] = preparaCanvas($("mappa"));
+  g.clearRect(0,0,Wc,Hc);
+  const x0 = 44, y0 = 6, w = Wc-x0-8, h = Hc-y0-36;
+  const cw = w/DMAP, ch = h/FMAP;
+  for(let f=1; f<=FMAP; f++) for(let dd=1; dd<=DMAP; dd++){
+    g.fillStyle = rampa(Wt[f][dd]);
+    g.fillRect(x0+(dd-1)*cw, y0+h-f*ch, cw+0.6, ch+0.6);
+  }
+  // curve di livello: per ogni d il primo f che supera la soglia
+  g.strokeStyle = "#fff";
+  [[0.5,[]],[0.8,[5,4]],[0.95,[1.5,3]]].forEach(([t, dash]) => {
+    g.setLineDash(dash); g.lineWidth = 1.6; g.beginPath(); let prima = true;
+    for(let dd=1; dd<=DMAP; dd++){
+      let f = 1; while(f<=FMAP && Wt[f][dd] < t) f++;
+      if(f>FMAP) break;
+      const x = x0+(dd-0.5)*cw, y = y0+h-(f-0.5)*ch;
+      prima ? g.moveTo(x, y) : g.lineTo(x, y); prima = false;
+    }
+    g.stroke();
+  });
+  g.setLineDash([]);
+  // assi
+  g.fillStyle = colore("--ink2"); g.font = "12px 'Alegreya Sans', sans-serif";
+  g.textAlign = "center"; g.textBaseline = "top";
+  for(let dd=5; dd<=DMAP; dd+=5) g.fillText(dd, x0+(dd-0.5)*cw, y0+h+4);
+  g.fillText("difensori d", x0+w/2, y0+h+19);
+  g.textAlign = "right"; g.textBaseline = "middle";
+  for(let A=10; A<=FMAP+1; A+=10) g.fillText(A, x0-5, y0+h-(A-1.5)*ch);
+  g.save(); g.translate(12, y0+h/2); g.rotate(-Math.PI/2); g.textAlign = "center"; g.fillText("carri in attacco A", 0, 0); g.restore();
+  // punto scelto
+  if(A-1<=FMAP && d<=DMAP && S.modo==="una"){
+    const x = x0+(d-0.5)*cw, y = y0+h-(A-1.5)*ch;
+    g.fillStyle = "#eb6834"; g.strokeStyle = "#fff"; g.lineWidth = 2;
+    g.beginPath(); g.arc(x, y, 6, 0, 2*Math.PI); g.fill(); g.stroke();
+  }
+  $("mappa")._geo = {x0, y0, w, h, cw, ch};
+}
+$("mappa").addEventListener("click", ev => {
+  const geo = $("mappa")._geo; if(!geo) return;
+  const r = $("mappa").getBoundingClientRect();
+  const dd = Math.floor((ev.clientX-r.left-geo.x0)/geo.cw)+1;
+  const f = Math.floor((geo.y0+geo.h-(ev.clientY-r.top))/geo.ch)+1;
+  if(dd<1 || dd>DMAP || f<1 || f>FMAP) return;
+  if(S.modo!=="una") impostaModo("una");
+  $("c-a").value = f+1; $("c-d").value = dd; aggiorna();
+});
+$("mappa").addEventListener("mousemove", ev => {
+  const geo = $("mappa")._geo; if(!geo || !mappaCache) return;
+  const r = $("mappa").getBoundingClientRect();
+  const dd = Math.floor((ev.clientX-r.left-geo.x0)/geo.cw)+1;
+  const f = Math.floor((geo.y0+geo.h-(ev.clientY-r.top))/geo.ch)+1;
+  if(dd<1 || dd>DMAP || f<1 || f>FMAP){ $("info-mappa").textContent = ""; return; }
+  $("info-mappa").textContent = `A = ${f+1} contro d = ${dd}: conquista con probabilità ${pct(mappaCache.W[f][dd])}`;
+});
+
+// ------------------------------------------------------------------ tabella del lancio
+function disegnaLanci(){
+  const {f, d, n} = parametri();
+  const [ia, jd] = dadi(f, d);
+  let h = "<thead><tr><th>dadi A–D</th><th>Δ possibili (probabilità)</th><th>Δ medio</th></tr></thead><tbody>";
+  for(let i=1;i<=3;i++) for(let j=1;j<=3;j++){
+    const p = lancio(i, j, n), c = p.length-1;
+    let em = 0; const parti = [];
+    for(let k=0;k<=c;k++){ const dl = (c-k)-k; em += p[k]*dl; parti.push(`${dl>0?"+":""}${dl}: ${pct(p[k],1)}`); }
+    const cls = em>0.005 ? "pos" : (em<-0.005 ? "neg" : "");
+    h += `<tr class="${(i===ia&&j===jd)?"attuale":""}"><td>${i}–${j}</td><td>${parti.join(" · ")}</td><td class="${cls}">${em>0?"+":""}${fmt(em,2)}</td></tr>`;
+  }
+  $("t-lanci").innerHTML = h + "</tbody>";
+  const p = lancio(3,3,n), La = p.reduce((s,x,k)=>s+k*x,0);
+  $("n-cambio").innerHTML = `Nel tre contro tre l'attacco perde in media <b>${fmt(La,3)}</b> carri e la difesa <b>${fmt(3-La,3)}</b>: ogni difensore costa <b>${fmt(La/(3-La),2)}</b> carri (tasso di cambio, con dadi a ${n} facce).`;
+}
+
+// ------------------------------------------------------------------ aggiornamento
+function impostaModo(m){
+  S.modo = m;
+  $("m-una").setAttribute("aria-pressed", m==="una");
+  $("m-fila").setAttribute("aria-pressed", m==="fila");
+  $("blocco-d").classList.toggle("nascosto", m!=="una");
+  $("blocco-fila").classList.toggle("nascosto", m!=="fila");
+}
+function aggiorna(){
+  const {A, f, d, n, r} = parametri();
+  $("c-r").max = Math.max(0, A-2);
+  $("o-r").textContent = r===0 ? "fino in fondo" : r;
+  $("o-n").textContent = n + (n===6 ? " (gioco vero)" : "");
+  const m = +$("c-m").value; $("o-m").textContent = m;
+  let vinci, perdi, titolo, frase, lPwin, lRim;
+  if(S.modo==="una"){
+    ({vinci, perdi} = esito(f, d, n, r));
+    titolo = `Come finisce: A = ${A} contro d = ${d}`;
+    lPwin = "probabilità di conquista"; lRim = "difensori rimasti in media, se non conquisto";
+  } else {
+    const dif = leggiFila();
+    const tappe = fila(f, dif, n, r);
+    const ult = tappe[tappe.length-1];
+    vinci = ult.sup; perdi = new Float64Array(1);
+    titolo = `Superstiti in fondo alla fila (${dif.join(", ")})`;
+    lPwin = `probabilità di prendere tutti i ${dif.length} territori`;
+    lRim = "probabilità di ogni tappa";
+    const pt = tappe.map(t => t.sup.reduce((a,b)=>a+b,0));
+    frase = "Probabilità di arrivare a conquistare il territorio " + pt.map((p,k)=>`${k+1} (${dif[k]} carri): <b>${pct(p,1)}</b>`).join(", ") + ".";
+    S.tappe = pt;
+  }
+  const pw = vinci.reduce((a,b)=>a+b,0);
+  let es = 0; for(let s=1;s<vinci.length;s++) es += s*vinci[s];
+  let er = 0, pl = 0; for(let e=1;e<perdi.length;e++){ er += e*perdi[e]; pl += perdi[e]; }
+  $("l-pwin").textContent = lPwin; $("l-rim").textContent = lRim;
+  $("r-pwin").textContent = pct(pw, 1);
+  $("r-sup").textContent = pw>1e-9 ? fmt(es/pw, 1) : "—";
+  if(S.modo==="una"){
+    // carri persi in media: f - s se vinco, f - r se mi fermo
+    let persi = 0; for(let s=1;s<vinci.length;s++) persi += (f-s)*vinci[s];
+    persi += (f-r)*pl;
+    $("r-persi").textContent = fmt(persi, 1);
+    $("r-rim").textContent = pl>1e-9 ? fmt(er/pl, 1) : "—";
+    const pm = (() => { let c = 0; for(let s=m;s<vinci.length;s++) c += vinci[s]; return c; })();
+    frase = `Con <b>${A}</b> carri contro <b>${d}</b> si conquista nel <b>${pct(pw,1)}</b> dei casi`
+      + (pw>1e-6 ? `, e se si conquista si entra nel territorio nuovo con <b>${fmt(es/pw,1)}</b> carri in media (con almeno ${m} nel ${pct(pm,0)} dei casi in tutto).` : ".")
+      + (r>0 ? ` Ci si ferma quando combattono ancora ${r} carri: ne restano ${r+1} a casa.` : "");
+    // carri necessari per l'80%
+    const Wt = tavola(Math.min(150, Math.ceil(2.2*d+30)), d, n, r);
+    let fn = 1; while(fn<Wt.length && Wt[fn][d] < 0.8) fn++;
+    if(fn<Wt.length) frase += ` Per conquistare con l'80% ne servirebbero <b>${fn+1}</b>.`;
+  } else {
+    $("r-persi").textContent = "—";
+    $("r-rim").textContent = S.tappe.map(p=>pct(p,0)).join(" → ");
+  }
+  $("frase").innerHTML = frase;
+  disegnaEsito(vinci, perdi, titolo);
+  const pm = disegnaAlmeno(vinci, m);
+  $("n-almeno").innerHTML = `P(conquistare con almeno ${m} carri) = <b>${pct(pm,1)}</b>`;
+  disegnaMappa();
+  disegnaLanci();
+  if(!T.inCorso) nuovaPartita();
+}
+
+// ------------------------------------------------------------------ tavolo
+const T = {a: 0, d: 0, inCorso: false, n: 6, r: 0, lanci: 0};
+function casuale(n){ const u = new Uint32Array(1); crypto.getRandomValues(u); return 1 + (u[0] % n); }
+const PIP = {1:[[50,50]],2:[[28,28],[72,72]],3:[[28,28],[50,50],[72,72]],4:[[28,28],[72,28],[28,72],[72,72]],5:[[28,28],[72,28],[50,50],[28,72],[72,72]],6:[[28,26],[72,26],[28,50],[72,50],[28,74],[72,74]]};
+function dadoHTML(v, n, chi, stato){
+  const inner = (n===6) ? `<svg viewBox="0 0 100 100" aria-hidden="true">${PIP[v].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="9" fill="#fff"/>`).join("")}</svg>` : v;
+  return `<div class="dado ${chi} ${stato} lancia" role="img" aria-label="${chi==="att"?"attacco":"difesa"} ${v}">${inner}</div>`;
+}
+function nuovaPartita(){
+  const {f, d, n, r} = parametri();
+  const dd = S.modo==="una" ? d : leggiFila()[0];
+  Object.assign(T, {a: f, d: dd, n, r, inCorso: false, lanci: 0, start: [f, dd]});
+  $("registro").innerHTML = "";
+  $("d-att").innerHTML = '<span class="chi">attacco</span>';
+  $("d-dif").innerHTML = '<span class="chi">difesa</span>';
+  mostraTavolo();
+}
+function mostraTavolo(){
+  $("s-att").textContent = (T.a+1) + " carri";
+  $("s-dif").textContent = T.d + (T.d===1 ? " carro" : " carri");
+  const finita = T.d===0 || T.a<=T.r || T.a===0;
+  $("b-lancia").disabled = finita; $("b-fine").disabled = finita;
+  if(T.d===0) $("stato-tavolo").innerHTML = `<b style="color:var(--verde)">Conquistato!</b> Entrano ${T.a} carri, uno resta a casa.`;
+  else if(T.a<=T.r) $("stato-tavolo").innerHTML = T.a===0 ? `<b style="color:var(--aran)">Attacco fallito.</b> Resta solo il carro a casa.` : `<b style="color:var(--aran)">Ritirata.</b> Restano ${T.a+1} carri a casa.`;
+  else $("stato-tavolo").textContent = `Combattono ${T.a} carri: ${Math.min(3,T.a)} dadi contro ${Math.min(3,T.d)}.`;
+  if(!finita){
+    const e = esito(T.a, T.d, T.n, T.r);
+    const pw = e.vinci.reduce((x,y)=>x+y,0);
+    let es = 0; for(let s=1;s<e.vinci.length;s++) es += s*e.vinci[s];
+    $("prob-viva").innerHTML = `Da qui: conquista con probabilità <b>${pct(pw,1)}</b>` + (pw>1e-6 ? `, arrivando in media con ${fmt(es/pw,1)} carri.` : ".");
+  } else $("prob-viva").textContent = `${T.lanci} lanci.`;
+}
+function unLancio(anima=true){
+  if(T.d===0 || T.a<=T.r) return;
+  T.inCorso = true;
+  const [i, j] = dadi(T.a, T.d);
+  const ra = Array.from({length:i}, ()=>casuale(T.n)).sort((x,y)=>y-x);
+  const rd = Array.from({length:j}, ()=>casuale(T.n)).sort((x,y)=>y-x);
+  const c = Math.min(i, j);
+  let pa = 0;
+  const statoA = [], statoD = [];
+  for(let k=0;k<Math.max(i,j);k++){
+    if(k<c){ if(ra[k]<=rd[k]){ pa++; statoA.push("perde"); statoD.push(""); } else { statoA.push(""); statoD.push("perde"); } }
+    else { statoA.push("fuori"); statoD.push("fuori"); }
+  }
+  const pd = c-pa;
+  T.a -= pa; T.d -= pd; T.lanci++;
+  if(anima){
+    $("d-att").innerHTML = '<span class="chi">attacco</span>' + ra.map((v,k)=>dadoHTML(v, T.n, "att", statoA[k])).join("");
+    $("d-dif").innerHTML = '<span class="chi">difesa</span>' + rd.map((v,k)=>dadoHTML(v, T.n, "dif", statoD[k])).join("");
+  }
+  const dl = pd-pa;
+  const li = document.createElement("li");
+  li.innerHTML = `[${ra.join(" ")}] contro [${rd.join(" ")}]: Δ = <b>${dl>0?"+":""}${dl}</b> → ${T.a+1} contro ${T.d}`;
+  $("registro").appendChild(li);
+  $("registro").scrollTop = $("registro").scrollHeight;
+  mostraTavolo();
+}
+$("b-lancia").onclick = () => unLancio(true);
+$("b-fine").onclick = () => { let k = 0; while(T.d>0 && T.a>T.r && k<500){ unLancio(false); k++; } mostraTavolo(); };
+$("b-nuova").onclick = () => nuovaPartita();
+
+// ------------------------------------------------------------------ eventi
+document.querySelectorAll("[data-passo]").forEach(b => b.addEventListener("click", () => {
+  const [id, s] = b.dataset.passo.split(","); const el = $(id);
+  el.value = Math.max(+el.min, Math.min(+el.max, (+el.value||0) + (+s))); T.inCorso = false; aggiorna();
+}));
+["c-a","c-d","c-fila","c-r","c-n","c-m"].forEach(id => $(id).addEventListener("input", () => { if(id!=="c-m") T.inCorso = false; aggiorna(); }));
+$("m-una").onclick = () => { impostaModo("una"); T.inCorso = false; aggiorna(); };
+$("m-fila").onclick = () => { impostaModo("fila"); T.inCorso = false; aggiorna(); };
+let timer; window.addEventListener("resize", () => { clearTimeout(timer); timer = setTimeout(aggiorna, 120); });
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", aggiorna);
+$("barra").style.background = `linear-gradient(90deg, ${[0,0.2,0.4,0.6,0.8,1].map(rampa).join(",")})`;
+aggiorna();
+if(document.fonts) document.fonts.ready.then(aggiorna);
+</script>
+</body>
+</html>
